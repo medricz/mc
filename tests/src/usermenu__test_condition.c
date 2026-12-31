@@ -27,6 +27,9 @@
 #include "lib/charsets.h"
 
 #include "src/usermenu.c"
+#ifdef USE_INTERNAL_EDIT
+#include "src/editor/editwidget.h"
+#endif
 
 /* --------------------------------------------------------------------------------------------- */
 
@@ -130,6 +133,51 @@ END_PARAMETRIZED_TEST
 
 /* --------------------------------------------------------------------------------------------- */
 
+#ifdef USE_INTERNAL_EDIT
+
+static const struct check_syntax_condition_ds
+{
+    const char *condition;
+    const char *syntax_type;
+    gboolean expected_value;
+} check_syntax_condition_ds[] = {
+    { "y Perl\\ Program", "Perl Program", TRUE },
+    { "y Perl\\ Program", "Shell Script", FALSE },
+    { "y Perl", "Perl Program", TRUE },
+    { "! y Perl\\ Program", "Shell Script", TRUE },
+    // syntax highlighting is off
+    { "y Perl\\ Program", NULL, FALSE },
+    { "y unknown", NULL, TRUE },
+};
+
+/* --------------------------------------------------------------------------------------------- */
+
+START_PARAMETRIZED_TEST (check_syntax_condition, check_syntax_condition_ds)
+{
+    WEdit *edit;
+    char *condition;
+    gboolean result = !data->expected_value;
+
+    setup_charset ("UTF-8", TRUE);
+
+    edit = g_new0 (WEdit, 1);
+    edit->syntax_type = g_strdup (data->syntax_type);
+    condition = g_strconcat (data->condition, "\n", (char *) NULL);
+
+    test_condition (WIDGET (edit), condition, &result);
+    ck_assert_int_eq (result, data->expected_value);
+
+    g_free (condition);
+    g_free (edit->syntax_type);
+    g_free (edit);
+    teardown_charset ();
+}
+END_PARAMETRIZED_TEST
+
+#endif
+
+/* --------------------------------------------------------------------------------------------- */
+
 int
 main (void)
 {
@@ -141,6 +189,9 @@ main (void)
 
     // Add new tests here: ***************
     mctest_add_parameterized_test (tc_core, check_test_condition, check_test_condition_ds);
+#ifdef USE_INTERNAL_EDIT
+    mctest_add_parameterized_test (tc_core, check_syntax_condition, check_syntax_condition_ds);
+#endif
     // ***********************************
 
     return mctest_run_all (tc_core);

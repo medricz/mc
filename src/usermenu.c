@@ -163,6 +163,16 @@ extract_arg (char *p, char *arg, int size)
 }
 
 /* --------------------------------------------------------------------------------------------- */
+/** extract_arg() keeps the backslash of a quoted space. Remove it if the argument isn't a regular
+   expression or a shell pattern. */
+
+static char *
+unescape_spaces (const char *arg)
+{
+    return str_unescape (arg, -1, " ", FALSE);
+}
+
+/* --------------------------------------------------------------------------------------------- */
 /* Tests whether the selected file in the panel is of any of the types
    specified in argument. */
 
@@ -280,16 +290,20 @@ test_condition (const Widget *edit_widget, char *p, gboolean *condition)
             }
             break;
         case 'y':  // syntax pattern
+            p = extract_arg (p, arg, sizeof (arg));
+            *condition = FALSE;
 #ifdef USE_INTERNAL_EDIT
             if (e != NULL)
             {
                 const char *syntax_type = edit_get_syntax_type (e);
+                char *pattern = unescape_spaces (arg);
 
-                if (syntax_type != NULL)
-                {
-                    p = extract_arg (p, arg, sizeof (arg));
-                    *condition = mc_search (arg, NULL, syntax_type, MC_SEARCH_T_NORMAL);
-                }
+                // there is no type if the file was opened with syntax highlighting off
+                if (syntax_type == NULL)
+                    syntax_type = "unknown";
+
+                *condition = mc_search (pattern, NULL, syntax_type, MC_SEARCH_T_NORMAL);
+                g_free (pattern);
             }
 #endif
             break;
@@ -305,9 +319,12 @@ test_condition (const Widget *edit_widget, char *p, gboolean *condition)
         case 'x':  // executable
         {
             struct stat status;
+            char *file_name;
 
             p = extract_arg (p, arg, sizeof (arg));
-            *condition = stat (arg, &status) == 0 && is_exe (status.st_mode);
+            file_name = unescape_spaces (arg);
+            *condition = stat (file_name, &status) == 0 && is_exe (status.st_mode);
+            g_free (file_name);
             break;
         }
         default:
