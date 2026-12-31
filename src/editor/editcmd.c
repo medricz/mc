@@ -304,7 +304,10 @@ edit_save_file (WEdit *edit, const vfs_path_t *filename_vpath)
         if (file != NULL)
         {
             filelen = edit_write_stream (edit, file);
-            fclose (file);
+
+            // the rest of the file is written here
+            if (fclose (file) != 0)
+                goto error_save;
         }
         else
         {
