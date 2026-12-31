@@ -101,10 +101,10 @@ panelize_entry_free (gpointer data)
 static int
 panelize_entry_cmp_by_label (gconstpointer a, gconstpointer b)
 {
-    const panelize_entry_t *entry = (const panelize_entry_t *) a;
-    const char *label = (const char *) b;
+    const panelize_entry_t *entry1 = (const panelize_entry_t *) a;
+    const panelize_entry_t *entry2 = (const panelize_entry_t *) b;
 
-    return strcmp (entry->label, label);
+    return strcmp (entry1->label, entry2->label);
 }
 
 /* --------------------------------------------------------------------------------------------- */
