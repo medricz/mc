@@ -27,7 +27,27 @@
 
 #include "tests/mctest.h"
 
+#include "lib/strutil.h"
+
 #include "glob.c"  // for testing static functions
+
+/* --------------------------------------------------------------------------------------------- */
+
+/* @Before */
+static void
+setup (void)
+{
+    str_init_strings (NULL);
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
+/* @After */
+static void
+teardown (void)
+{
+    str_uninit_strings ();
+}
 
 /* --------------------------------------------------------------------------------------------- */
 
@@ -59,6 +79,48 @@ static const struct test_glob_prepare_replace_str_ds
         "*ee*",
         "\\1RR\\2",
         "qqwwRR",
+    },
+    {
+        // 3.
+        "foo.txt",
+        "*",
+        "\\u*",
+        "Foo.txt",
+    },
+    {
+        // 4.
+        "FOO.TXT",
+        "*.*",
+        "\\l*.*",
+        "fOO.TXT",
+    },
+    {
+        // 5.
+        "foo bar",
+        "* *",
+        "\\u* \\u*",
+        "Foo Bar",
+    },
+    {
+        // 6.
+        "fOO.TXT",
+        "*",
+        "\\L\\u*",
+        "Foo.txt",
+    },
+    {
+        // 7.
+        "foo.txt",
+        "*.*",
+        "a\\U*\\E.*",
+        "aFOO.txt",
+    },
+    {
+        // 8.
+        "foo.txt",
+        "*",
+        "\\Uab\\E*",
+        "ABfoo.txt",
     },
 };
 
@@ -93,6 +155,8 @@ main (void)
     TCase *tc_core;
 
     tc_core = tcase_create ("Core");
+
+    tcase_add_checked_fixture (tc_core, setup, teardown);
 
     // Add new tests here: ***************
     mctest_add_parameterized_test (tc_core, test_glob_prepare_replace_str,

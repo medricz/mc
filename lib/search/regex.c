@@ -657,6 +657,8 @@ mc_search_regex__process_append_str (GString *dest_str, const char *from, gsize 
             tmp_string = mc_search__tolower_case_str (NULL, s);
             g_string_append_len (dest_str, tmp_string->str, tmp_string->len);
         }
+        else
+            g_string_append_len (dest_str, s->str, s->len);
 
         g_string_free (s, TRUE);
         if (tmp_string != NULL)
@@ -966,14 +968,20 @@ mc_search_regex_prepare_replace_str (mc_search_t *lc_mc_search, GString *replace
         gchar *tmp_str;
         gsize len = 0;
 
+        // Append the text before a possible token, as the flags set by it don't apply to this text
+        if (replace_str->str[loop] == '\\' || replace_str->str[loop] == '$')
+        {
+            mc_search_regex__process_append_str (ret, replace_str->str + prev, loop - prev,
+                                                 &replace_flags);
+            prev = loop;
+        }
+
         lc_index = mc_search_regex__process_replace_str (replace_str, loop, &len, &replace_flags);
 
         if (lc_index == REPLACE_PREPARE_T_NOTHING_SPECIAL)
         {
             if (len != 0)
             {
-                mc_search_regex__process_append_str (ret, replace_str->str + prev, loop - prev,
-                                                     &replace_flags);
                 mc_search_regex__process_append_str (ret, replace_str->str + loop + 1, len - 1,
                                                      &replace_flags);
                 prev = loop + len;
@@ -985,9 +993,6 @@ mc_search_regex_prepare_replace_str (mc_search_t *lc_mc_search, GString *replace
 
         if (lc_index == REPLACE_PREPARE_T_REPLACE_FLAG)
         {
-            if (loop != 0)
-                mc_search_regex__process_append_str (ret, replace_str->str + prev, loop - prev,
-                                                     &replace_flags);
             prev = loop + len;
             loop = prev - 1;  // prepare to loop++
             continue;
@@ -996,8 +1001,6 @@ mc_search_regex_prepare_replace_str (mc_search_t *lc_mc_search, GString *replace
         // escape sequence
         if (lc_index == REPLACE_PREPARE_T_ESCAPE_SEQ)
         {
-            mc_search_regex__process_append_str (ret, replace_str->str + prev, loop - prev,
-                                                 &replace_flags);
             // call process_escape_sequence without starting '\\'
             mc_search_regex__process_escape_sequence (ret, replace_str->str + loop + 1, len - 1,
                                                       &replace_flags, lc_mc_search->is_utf8);
@@ -1016,10 +1019,6 @@ mc_search_regex_prepare_replace_str (mc_search_t *lc_mc_search, GString *replace
         }
 
         tmp_str = mc_search_regex__get_token_by_num (lc_mc_search, lc_index);
-
-        if (loop != 0)
-            mc_search_regex__process_append_str (ret, replace_str->str + prev, loop - prev,
-                                                 &replace_flags);
 
         mc_search_regex__process_append_str (ret, tmp_str, -1, &replace_flags);
         g_free (tmp_str);
