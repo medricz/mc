@@ -19,6 +19,7 @@ TESTS = \
 	ext__exec_make_shell_string \
 	file__move_copy \
 	filegui_is_wildcarded \
+	find__search_content \
 	get_random_hint \
 	has_unquoted_metacharacters \
 	update_panels
@@ -45,6 +46,9 @@ get_random_hint_SOURCES = \
 
 filegui_is_wildcarded_SOURCES = \
 	filegui_is_wildcarded.c
+
+find__search_content_SOURCES = \
+	find__search_content.c
 
 has_unquoted_metacharacters_SOURCES = \
 	has_unquoted_metacharacters.c
