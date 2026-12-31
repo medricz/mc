@@ -1448,8 +1448,7 @@ load_hotlist (void)
 
     if (hotlist_state.loaded)
     {
-        stat (hotlist_file_name, &stat_buf);
-        if (hotlist_file_mtime < stat_buf.st_mtime)
+        if (stat (hotlist_file_name, &stat_buf) == 0 && hotlist_file_mtime < stat_buf.st_mtime)
             done_hotlist ();
         else
             return;
@@ -1506,8 +1505,7 @@ load_hotlist (void)
         mc_error_message (&mcerror, NULL);
     }
 
-    stat (hotlist_file_name, &stat_buf);
-    hotlist_file_mtime = stat_buf.st_mtime;
+    hotlist_file_mtime = stat (hotlist_file_name, &stat_buf) == 0 ? stat_buf.st_mtime : 0;
     current_group = hotlist;
 }
 
@@ -1614,8 +1612,13 @@ add2hotlist_cmd (WPanel *panel)
     }
     else
     {
+        // another instance of mc may have changed the file,
+        // but the list must not be freed while the hotlist dialog shows it
+        if (!hotlist_state.running)
+            load_hotlist ();
         add2hotlist (label, label_string, HL_TYPE_ENTRY, LISTBOX_APPEND_AT_END);
         hotlist_state.modified = TRUE;
+        save_hotlist ();
     }
 }
 
