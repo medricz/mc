@@ -26,7 +26,7 @@ typedef enum
 
 void add2hotlist_cmd (WPanel *panel);
 char *hotlist_show (hotlist_t list_type, WPanel *panel);
-gboolean save_hotlist (void);
+gboolean save_hotlist (gboolean need_backup);
 void done_hotlist (void);
 
 /*** inline functions ****************************************************************************/

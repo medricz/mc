@@ -62,8 +62,8 @@ struct simple_status_msg_t
 /*** declarations of public functions ************************************************************/
 
 /* The input dialogs */
-char *input_dialog (const char *header, const char *text, const char *history_name,
-                    const char *def_text, input_complete_t completion_flags);
+MC_MOCKABLE char *input_dialog (const char *header, const char *text, const char *history_name,
+                                const char *def_text, input_complete_t completion_flags);
 char *input_dialog_help (const char *header, const char *text, const char *help,
                          const char *history_name, const char *def_text, gboolean strip_password,
                          input_complete_t completion_flags);
