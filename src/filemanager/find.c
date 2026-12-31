@@ -159,9 +159,8 @@ static gint64 last_refresh;
 /* Where did we stop */
 static gboolean resuming;
 static int last_line;
-static int last_pos;
 static off_t last_off;
-static int last_i;
+static gboolean last_found;
 
 static size_t ignore_count = 0;
 
@@ -969,7 +968,10 @@ search_content (WDialog *h, const char *directory, const char *filename)
     vfs_path_free (vpath, TRUE);
 
     if (file_fd == -1)
+    {
+        resuming = FALSE;
         return FALSE;
+    }
 
     // get time elapsed from last refresh
     tv = g_get_monotonic_time ();
@@ -1000,10 +1002,12 @@ search_content (WDialog *h, const char *directory, const char *filename)
         {
             // We've been previously suspended, start from the previous position
             resuming = FALSE;
-            line = last_line;
-            pos = last_pos;
-            off = last_off;
-            i = last_i;
+            if (mc_lseek (file_fd, last_off, SEEK_SET) == last_off)
+            {
+                line = last_line;
+                off = last_off;
+                found = last_found;
+            }
         }
 
         while (!ret_val)
@@ -1109,9 +1113,8 @@ search_content (WDialog *h, const char *directory, const char *filename)
                 case FIND_SUSPEND:
                     resuming = TRUE;
                     last_line = line;
-                    last_pos = pos;
-                    last_off = off;
-                    last_i = i;
+                    last_off = off + i + 1;  // start of the next line
+                    last_found = found;
                     ret_val = TRUE;
                     break;
                 default:
