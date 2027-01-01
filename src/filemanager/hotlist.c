@@ -1448,8 +1448,9 @@ load_hotlist (void)
 
     if (hotlist_state.loaded)
     {
-        stat (hotlist_file_name, &stat_buf);
-        if (hotlist_file_mtime < stat_buf.st_mtime)
+        if (stat (hotlist_file_name, &stat_buf) == 0
+            && (hotlist_state.file_error || hotlist_file_mtime < stat_buf.st_mtime)
+            && exist_file (hotlist_file_name))
             done_hotlist ();
         else
             return;
@@ -1478,7 +1479,7 @@ load_hotlist (void)
          * just to be sure we got copy
          */
         hotlist_state.modified = TRUE;
-        result = save_hotlist ();
+        result = save_hotlist (FALSE);
         hotlist_state.modified = FALSE;
         if (result != 0)
             remove_old_list = TRUE;
@@ -1490,6 +1491,8 @@ load_hotlist (void)
     }
     else
     {
+        hotlist_state.file_error = FALSE;
+        hotlist_state.readonly = FALSE;
         hot_load_file (hotlist);
         fclose (hotlist_file);
         hotlist_state.loaded = TRUE;
@@ -1506,8 +1509,7 @@ load_hotlist (void)
         mc_error_message (&mcerror, NULL);
     }
 
-    stat (hotlist_file_name, &stat_buf);
-    hotlist_file_mtime = stat_buf.st_mtime;
+    hotlist_file_mtime = stat (hotlist_file_name, &stat_buf) == 0 ? stat_buf.st_mtime : 0;
     current_group = hotlist;
 }
 
@@ -1578,6 +1580,41 @@ hot_save_group (struct hotlist *grp)
 
 /* --------------------------------------------------------------------------------------------- */
 
+// A reload frees the old groups. Save each name and its position among
+// siblings with the same name before reloading at the root.
+static struct hotlist *
+reload_hotlist_group (struct hotlist *group)
+{
+    struct hotlist *p;
+    char *label;
+    unsigned int skip = 0;
+
+    if (group == hotlist)
+    {
+        load_hotlist ();
+        return hotlist;
+    }
+
+    label = g_strdup (group->label);
+    for (p = group->up->head; p != group; p = p->next)
+        if (p->type == HL_TYPE_GROUP && strcmp (p->label, label) == 0)
+            skip++;
+
+    p = reload_hotlist_group (group->up);
+    if (p != NULL)
+        for (p = p->head; p != NULL; p = p->next)
+            if (p->type == HL_TYPE_GROUP && strcmp (p->label, label) == 0)
+            {
+                if (skip == 0)
+                    break;
+                skip--;
+            }
+    g_free (label);
+    return p;
+}
+
+/* --------------------------------------------------------------------------------------------- */
+
 static void
 add_dotdot_to_list (void)
 {
@@ -1614,8 +1651,25 @@ add2hotlist_cmd (WPanel *panel)
     }
     else
     {
+        // another instance of mc may have changed the file, but the list must not be freed
+        // while the hotlist dialog shows it or if it has entries that couldn't be saved
+        if (!hotlist_state.running && !hotlist_state.modified)
+        {
+            current_group = reload_hotlist_group (current_group);
+            if (current_group == NULL)
+                current_group = hotlist;
+        }
+        if (hotlist_state.file_error)
+        {
+            message (D_ERROR, _ ("Add to hotlist"), _ ("Cannot add entry. Syntax error in %s"),
+                     hotlist_file_name);
+            g_free (label_string);
+            g_free (label);
+            return;
+        }
         add2hotlist (label, label_string, HL_TYPE_ENTRY, LISTBOX_APPEND_AT_END);
         hotlist_state.modified = TRUE;
+        save_hotlist (TRUE);
     }
 }
 
@@ -1641,7 +1695,7 @@ hotlist_show (hotlist_t list_type, WPanel *panel)
     hotlist_state.running = TRUE;
     res = dlg_run (hotlist_dlg);
     hotlist_state.running = FALSE;
-    save_hotlist ();
+    save_hotlist (FALSE);
 
     if (res == B_ENTER)
     {
@@ -1657,16 +1711,26 @@ hotlist_show (hotlist_t list_type, WPanel *panel)
 }
 
 /* --------------------------------------------------------------------------------------------- */
+/**
+ * Save the hotlist if it was changed.
+ *
+ * @param need_backup if TRUE, leave an existing file alone if there is no space for its backup
+ *
+ * @return TRUE if the hotlist was saved
+ */
 
 gboolean
-save_hotlist (void)
+save_hotlist (gboolean need_backup)
 {
     gboolean saved = FALSE;
     struct stat stat_buf;
 
     if (!hotlist_state.readonly && hotlist_state.modified && hotlist_file_name != NULL)
     {
-        mc_util_make_backup_if_possible (hotlist_file_name, ".bak");
+        const gboolean have_backup = mc_util_make_backup_if_possible (hotlist_file_name, ".bak");
+
+        if (need_backup && !have_backup && access (hotlist_file_name, F_OK) == 0)
+            return FALSE;
 
         hotlist_file = fopen (hotlist_file_name, "w");
         if (hotlist_file == NULL)
@@ -1674,11 +1738,15 @@ save_hotlist (void)
         else
         {
             hot_save_group (hotlist);
-            fclose (hotlist_file);
+            saved = ferror (hotlist_file) == 0;
+            if (fclose (hotlist_file) != 0)
+                saved = FALSE;
+            if (saved)
+                hotlist_state.modified = FALSE;
+            else if (have_backup)
+                mc_util_restore_from_backup_if_possible (hotlist_file_name, ".bak");
             stat (hotlist_file_name, &stat_buf);
             hotlist_file_mtime = stat_buf.st_mtime;
-            hotlist_state.modified = FALSE;
-            saved = TRUE;
         }
     }
 

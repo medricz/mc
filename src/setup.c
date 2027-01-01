@@ -985,7 +985,7 @@ save_setup (gboolean save_options, gboolean save_panel_options)
 
     saving_setup = 1;
 
-    save_hotlist ();
+    save_hotlist (FALSE);
 
     if (save_panel_options)
         save_panel_types ();

@@ -13,6 +13,7 @@ LDADD = \
 	@CHECK_LIBS@
 
 TESTS = \
+	add2hotlist_cmd \
 	cd_to \
 	examine_cd \
 	exec_get_export_variables_ext \
@@ -24,6 +25,9 @@ TESTS = \
 	update_panels
 
 check_PROGRAMS = $(TESTS)
+
+add2hotlist_cmd_SOURCES = \
+	add2hotlist_cmd.c
 
 cd_to_SOURCES = \
 	cd_to.c
